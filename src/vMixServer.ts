@@ -18,6 +18,7 @@ export enum GameState {
 export class VMIXServer {
   private connection: Connection;
   private socketServer: Server;
+  private connected = false;
 
   public DRAFTCOUNTDOWN: string;
   public DRAFTCOUNTDOWNTEXT: string;
@@ -63,6 +64,7 @@ export class VMIXServer {
 
   init() {
     this.connection.on("connect", () => {
+      this.connected = true;
       Logger.info(`Connected to vMix via TCP ${vMixHost}:8088`);
 
       this.sendCommand("XML");
@@ -131,12 +133,17 @@ export class VMIXServer {
     });
 
     this.connection.on("close", () => {
+      const wasConnected = this.connected;
+      this.connected = false;
       Logger.warn("Disconnected from vMix");
-      this.sendCommand("UNSUBSCRIBE TALLY");
-      this.sendCommand("UNSUBSCRIBE ACTS");
+      if (wasConnected) {
+        this.connection.send("UNSUBSCRIBE TALLY");
+        this.connection.send("UNSUBSCRIBE ACTS");
+      }
     });
 
     this.connection.on("error", (error) => {
+      this.connected = false;
       Logger.error("vMix Connection Error", error);
     });
   }
@@ -152,6 +159,10 @@ export class VMIXServer {
       | vMixApiFunctionCommand
       | vMixApiFunctionCommand[]
   ) {
+    if (!this.connected) {
+      Logger.warn(`Skipped vMix command (vMix offline) [${this.gameState}]`);
+      return;
+    }
     Logger.info(`Sending Command to vMix [${this.gameState}]`, command);
     this.connection.send(command);
   }
