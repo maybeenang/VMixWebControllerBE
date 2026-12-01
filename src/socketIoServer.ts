@@ -80,8 +80,8 @@ export class SocketIoServer {
       // Client disconnected
       this.disconnectClients(socket);
 
-      // send all teams to client
-      // this.getAllTeams(socket);
+      // send all teams to newly connected client
+      this.getAllTeams(socket);
 
       // send initial game state to client
       this.sendXML(socket);
@@ -140,6 +140,9 @@ export class SocketIoServer {
         );
 
         try {
+          await this.prisma.player.deleteMany({
+            where: { teamId },
+          });
           await this.prisma.team.delete({
             where: {
               id: teamId,
